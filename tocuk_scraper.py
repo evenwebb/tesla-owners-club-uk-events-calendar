@@ -2840,20 +2840,45 @@ def _enriched_upcoming_rows(enriched: List[Dict[str, Any]]) -> List[Dict[str, An
     return out
 
 
+def write_regional_feeds(upcoming_enriched: list, event_ics: dict[str, str]) -> None:
+    """Refresh published regional feeds, even when their last event has passed."""
+    _NL = "\r\n"
+    output = Path(OUTPUT_DIR)
+    region_events: Dict[str, list] = {}
+    for event in upcoming_enriched:
+        region = get_event_region(event)
+        slug_str = str(event.get("slug") or "")
+        if slug_str in event_ics:
+            region_events.setdefault(region, []).append(event_ics[slug_str])
+    written = 0
+    for region in ("north", "south", "midlands", "west", "online", "international"):
+        region_path = output / f"tocuk-{region}.ics"
+        lines = region_events.get(region, [])
+        if not lines and not region_path.exists():
+            continue
+        region_ical = (
+            f"BEGIN:VCALENDAR{_NL}"
+            f"VERSION:2.0{_NL}"
+            f"PRODID:-//Tesla Owners UK//{region.title()} Events//EN{_NL}"
+            f"CALSCALE:GREGORIAN{_NL}"
+            f"X-WR-CALNAME:TOCUK {region.title()} Events{_NL}"
+            f"X-WR-CALDESC:Tesla Owners UK events in the {region.title()} region{_NL}"
+            + "".join(lines)
+            + f"END:VCALENDAR{_NL}"
+        )
+        region_tmp = region_path.with_suffix(".tmp")
+        region_tmp.write_text(region_ical, encoding="utf-8")
+        region_tmp.replace(region_path)
+        written += 1
+    logger.info("Wrote %d region ICS files", written)
+
+
 def main() -> None:
     """Main function to scrape events and generate iCal file."""
     try:
         list_rows = fetch_tito_event_rows()
         if not list_rows:
-            logger.warning("No events found")
-            print("No events found.")
-            save_health_status(
-                "error",
-                0,
-                "No events found on Ti.to",
-                "Ti.to checkout JSON returned no events",
-            )
-            return
+            raise RuntimeError("Ti.to checkout JSON returned no events")
     except Exception as e:
         logger.error("Failed to fetch or parse events: %s", e)
         save_health_status(
@@ -2953,31 +2978,7 @@ def main() -> None:
     tmp_path.replace(ics_path)
     logger.info("Wrote %s (%d events)", ics_path, len(event_lines))
 
-    # Region-filtered ICS feeds (reuse cached ICS from main loop)
-    region_events: Dict[str, list] = {}
-    for i, event in enumerate(upcoming_enriched):
-        region = get_event_region(event)
-        slug_str = str(event.get("slug") or "")
-        if slug_str in _event_ics_cache:
-            region_events.setdefault(region, []).append(_event_ics_cache[slug_str])
-    for region, lines in region_events.items():
-        if region in ("unknown", "tbc", "other"):
-            continue
-        region_ical = (
-            f"BEGIN:VCALENDAR{_NL}"
-            f"VERSION:2.0{_NL}"
-            f"PRODID:-//Tesla Owners UK//{region.title()} Events//EN{_NL}"
-            f"CALSCALE:GREGORIAN{_NL}"
-            f"X-WR-CALNAME:TOCUK {region.title()} Events{_NL}"
-            f"X-WR-CALDESC:Tesla Owners UK events in the {region.title()} region{_NL}"
-            + "".join(lines)
-            + f"END:VCALENDAR{_NL}"
-        )
-        region_path = Path(OUTPUT_DIR) / f"tocuk-{region}.ics"
-        region_tmp = region_path.with_suffix(".tmp")
-        region_tmp.write_text(region_ical, encoding="utf-8")
-        region_tmp.replace(region_path)
-    logger.info("Wrote %d region ICS files", len([r for r in region_events if r not in ("unknown", "tbc", "other")]))
+    write_regional_feeds(upcoming_enriched, _event_ics_cache)
 
     save_last_upcoming_state(build_upcoming_state(upcoming_enriched))
 
