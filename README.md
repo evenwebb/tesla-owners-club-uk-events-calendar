@@ -150,6 +150,17 @@ NOTIFICATIONS = {
 | `FETCH_DELAY_SEC` | 0.5 | Delay between detail page requests |
 | `CALENDAR_SITE_URL` | *(see `tocuk_scraper.py`)* | Public Pages base URL for Open Graph, `sitemap.xml`, and `robots.txt` (set when you fork to another `*.github.io` path) |
 
+### Development checks
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+ruff check tocuk_scraper.py tests
+ruff format --check tocuk_scraper.py tests
+python -m unittest discover -s tests
+```
+
+These checks run in GitHub before the scraper deploys. Formatting applies to Python source and tests, not the generated site or iCalendar feeds.
+
 ### Project layout
 
 | Path | Purpose |

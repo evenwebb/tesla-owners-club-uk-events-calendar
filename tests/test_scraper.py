@@ -11,7 +11,10 @@ class FeedTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(scraper, "OUTPUT_DIR", tmp):
             feed = Path(tmp) / "tocuk.ics"
             feed.write_text("previous feed")
-            with patch.object(scraper, "fetch_tito_event_rows", return_value=[]), patch.object(scraper, "HEALTH_FILE", Path(tmp) / ".health_status.json"):
+            with (
+                patch.object(scraper, "fetch_tito_event_rows", return_value=[]),
+                patch.object(scraper, "HEALTH_FILE", Path(tmp) / ".health_status.json"),
+            ):
                 with self.assertRaisesRegex(RuntimeError, "returned no events"):
                     scraper.main()
             self.assertEqual(feed.read_text(), "previous feed")

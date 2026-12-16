@@ -5,6 +5,7 @@ ICS) and generates an iCalendar file plus static HTML. ICS times from Ti.to are
 interpreted in Europe/London when no TZID is present (UK club events), then
 emitted in UTC for broad mobile client compatibility.
 """
+
 import datetime
 import hashlib
 import html
@@ -798,13 +799,16 @@ _PAGE_JS = """\
   })();
 """
 
+
 def write_asset_files(out_dir, events_json_data=None):
     """Write external CSS and JS files for browser caching."""
     p = Path(out_dir)
     p.mkdir(parents=True, exist_ok=True)
     (p / "style.css").write_text(_PAGE_CSS, encoding="utf-8")
-    (p / "script.js").write_text(_PAGE_JS.replace("{json.dumps(events_json_data)}", json.dumps(events_json_data or [])), encoding="utf-8")
-
+    (p / "script.js").write_text(
+        _PAGE_JS.replace("{json.dumps(events_json_data)}", json.dumps(events_json_data or [])),
+        encoding="utf-8",
+    )
 
 
 # ============================================================================
@@ -866,9 +870,7 @@ HEALTH_FILE = "docs/.health_status.json"
 # Public site URL for OG tags, sitemap, and robots (override when forking Pages)
 _cal_site = (os.environ.get("CALENDAR_SITE_URL") or "").strip()
 SITE_PUBLIC_URL = (
-    _cal_site
-    if _cal_site
-    else "https://evenwebb.github.io/tesla-owners-club-uk-events-calendar"
+    _cal_site if _cal_site else "https://evenwebb.github.io/tesla-owners-club-uk-events-calendar"
 ).rstrip("/")
 
 # Per-slug iCal SEQUENCE / DTSTAMP persistence (subscribers see updates reliably)
@@ -1269,9 +1271,7 @@ def load_cache() -> Dict[str, dict]:
     try:
         with cache_file.open(encoding="utf-8") as f:
             cache = json.load(f)
-        cutoff = (
-            datetime.datetime.now() - datetime.timedelta(days=CACHE_EXPIRY_DAYS)
-        ).isoformat()
+        cutoff = (datetime.datetime.now() - datetime.timedelta(days=CACHE_EXPIRY_DAYS)).isoformat()
         cache = {k: v for k, v in cache.items() if v.get("cached_at", "") > cutoff}
         logger.info("Loaded event cache with %d entries", len(cache))
         return cache
@@ -1312,10 +1312,7 @@ def display_event_location(location: Optional[str]) -> str:
 
 
 def save_health_status(
-    status: str,
-    event_count: int,
-    message: str = "",
-    error: Optional[str] = None
+    status: str, event_count: int, message: str = "", error: Optional[str] = None
 ) -> None:
     """Save health status for monitoring and display.
 
@@ -1364,9 +1361,7 @@ def fetch_event_detail(
     if slug in cache:
         cached_body = {k: v for k, v in cache[slug].items() if k != "cached_at"}
         if list_event is not None:
-            if event_metadata_fingerprint(list_event) != event_metadata_fingerprint(
-                cached_body
-            ):
+            if event_metadata_fingerprint(list_event) != event_metadata_fingerprint(cached_body):
                 logger.info("Detail cache stale for %s (listing time/venue changed)", slug)
                 del cache[slug]
             else:
@@ -1605,12 +1600,7 @@ def escape_ical_text(text: str) -> str:
     """RFC 5545 TEXT value escaping (backslash, newline, semicolon, comma)."""
     if not text:
         return ""
-    return (
-        text.replace("\\", "\\\\")
-        .replace("\n", "\\n")
-        .replace(";", "\\;")
-        .replace(",", "\\,")
-    )
+    return text.replace("\\", "\\\\").replace("\n", "\\n").replace(";", "\\;").replace(",", "\\,")
 
 
 def escape_and_fold_ical_text(text: str, prefix: str = "") -> str:
@@ -1643,8 +1633,8 @@ def generate_alarm(alarm_config: Dict[str, Any], event_start: datetime.datetime)
         minutes = int(time_parts[1]) if len(time_parts) > 1 else 0
 
         # Calculate hours before event
-        event_hour = event_start.hour if hasattr(event_start, 'hour') else 0
-        event_minute = event_start.minute if hasattr(event_start, 'minute') else 0
+        event_hour = event_start.hour if hasattr(event_start, "hour") else 0
+        event_minute = event_start.minute if hasattr(event_start, "minute") else 0
 
         hours_before = event_hour - hours
         minutes_before = event_minute - minutes
@@ -1664,13 +1654,7 @@ def generate_alarm(alarm_config: Dict[str, Any], event_start: datetime.datetime)
 
     description = alarm_config.get("description", "Event Reminder")
     desc_esc = escape_ical_text(str(description))
-    return (
-        "BEGIN:VALARM\n"
-        "ACTION:DISPLAY\n"
-        f"DESCRIPTION:{desc_esc}\n"
-        f"{trigger_line}\n"
-        "END:VALARM\n"
-    )
+    return f"BEGIN:VALARM\nACTION:DISPLAY\nDESCRIPTION:{desc_esc}\n{trigger_line}\nEND:VALARM\n"
 
 
 def _format_ical_datetime(dt: datetime.datetime) -> str:
@@ -1938,7 +1922,7 @@ def make_ics_event(
     organizer_email = reply_to_email or email_address
     if organizer_email:
         org_name = "Tesla Owners UK"
-        lines.append(f'ORGANIZER;CN={org_name}:mailto:{organizer_email}')
+        lines.append(f"ORGANIZER;CN={org_name}:mailto:{organizer_email}")
 
     # CONTACT (repeatable) - add all unique contact emails
     seen_emails = set()
@@ -1997,7 +1981,9 @@ def make_ics_event(
     # VALARMs (nested components)
     if NOTIFICATIONS.get("enabled", False):
         for alarm in NOTIFICATIONS.get("alarms", []):
-            lines.extend(line for line in generate_alarm(alarm, start_dt).split("\n") if line.strip())
+            lines.extend(
+                line for line in generate_alarm(alarm, start_dt).split("\n") if line.strip()
+            )
 
     lines.append("END:VEVENT")
     return "\n".join(lines) + "\n"
@@ -2020,11 +2006,19 @@ def categorize_event(event: Dict[str, Any]) -> str:
         return "agm"
     elif "online" in location or "virtual" in combined or re.search(r"\bzoom\b", combined):
         return "online"
-    elif any(re.search(rf"\b{re.escape(w)}\b", combined) for w in ["track day", "circuit", "racing"]):
+    elif any(
+        re.search(rf"\b{re.escape(w)}\b", combined) for w in ["track day", "circuit", "racing"]
+    ):
         return "track-day"
-    elif any(f" {w} " in _w_combined for w in ["everything electric", "fully charged", "exhibition", "show", "supercharged"]):
+    elif any(
+        f" {w} " in _w_combined
+        for w in ["everything electric", "fully charged", "exhibition", "show", "supercharged"]
+    ):
         return "exhibition"
-    elif any(country in location for country in ["texas", "europe", "austria", "germany", "france", "spain", "italy"]):
+    elif any(
+        country in location
+        for country in ["texas", "europe", "austria", "germany", "france", "spain", "italy"]
+    ):
         return "international"
     else:
         return "meetup"  # Default category
@@ -2046,23 +2040,72 @@ def get_event_region(event: Dict[str, Any]) -> str:
         return "online"
 
     # International locations
-    if any(country in location for country in ["texas", "usa", "europe", "austria", "germany", "france", "spain", "italy", "flachau", "salzburg", "austin"]):
+    if any(
+        country in location
+        for country in [
+            "texas",
+            "usa",
+            "europe",
+            "austria",
+            "germany",
+            "france",
+            "spain",
+            "italy",
+            "flachau",
+            "salzburg",
+            "austin",
+        ]
+    ):
         return "international"
 
     # Northern England/Scotland
-    if any(re.search(r'\b' + re.escape(place) + r'\b', location) for place in ["yorkshire", "north east", "north west", "north", "newcastle", "leeds", "manchester", "liverpool", "scotland", "durham", "sedgefield", "hardwick"]):
+    if any(
+        re.search(r"\b" + re.escape(place) + r"\b", location)
+        for place in [
+            "yorkshire",
+            "north east",
+            "north west",
+            "north",
+            "newcastle",
+            "leeds",
+            "manchester",
+            "liverpool",
+            "scotland",
+            "durham",
+            "sedgefield",
+            "hardwick",
+        ]
+    ):
         return "north"
 
     # Southern England
-    if any(re.search(r'\b' + re.escape(place) + r'\b', location) for place in ["london", "south east", "south west", "south", "brighton", "southampton", "kent", "surrey", "farnborough"]):
+    if any(
+        re.search(r"\b" + re.escape(place) + r"\b", location)
+        for place in [
+            "london",
+            "south east",
+            "south west",
+            "south",
+            "brighton",
+            "southampton",
+            "kent",
+            "surrey",
+            "farnborough",
+        ]
+    ):
         return "south"
 
     # Midlands
-    if any(place in location for place in ["midlands", "birmingham", "nottingham", "leicester", "derby"]):
+    if any(
+        place in location
+        for place in ["midlands", "birmingham", "nottingham", "leicester", "derby"]
+    ):
         return "midlands"
 
     # West
-    if any(place in location for place in ["cheltenham", "bristol", "bath", "gloucester", "swindon"]):
+    if any(
+        place in location for place in ["cheltenham", "bristol", "bath", "gloucester", "swindon"]
+    ):
         return "west"
 
     return "other"
@@ -2083,7 +2126,11 @@ def get_event_status(event: Dict[str, Any]) -> tuple[str, str]:
 
     # Check if sold out (no tickets available in any release)
     if releases:
-        available = sum(r.get("quantity_available", 0) for r in releases if isinstance(r.get("quantity_available"), int))
+        available = sum(
+            r.get("quantity_available", 0)
+            for r in releases
+            if isinstance(r.get("quantity_available"), int)
+        )
         if available == 0:
             return ("Sold out", "❌")
         elif available <= 10:
@@ -2166,8 +2213,10 @@ def generate_json_ld(events: List[Dict[str, Any]]) -> str:
                     "name": location_name,
                     "address": {
                         "@type": "PostalAddress",
-                        "addressLocality": location_name.split(",")[0].strip() if "," in location_name else location_name
-                    }
+                        "addressLocality": location_name.split(",")[0].strip()
+                        if "," in location_name
+                        else location_name,
+                    },
                 }
 
         if e.get("banner_url"):
@@ -2225,7 +2274,9 @@ def build_index_html(
             time_ago = "unknown"
 
         status_emoji = "✅" if status == "success" else ("⚠️" if status == "partial" else "❌")
-        status_class = "success" if status == "success" else ("warning" if status == "partial" else "error")
+        status_class = (
+            "success" if status == "success" else ("warning" if status == "partial" else "error")
+        )
         last_update_attr = html.escape(str(last_update), quote=True)
         message_esc = html.escape(str(message), quote=False)
         error_esc = html.escape(str(error), quote=False) if error else ""
@@ -2236,7 +2287,7 @@ def build_index_html(
       <div class="health-info">
         <div class="health-main">Last updated: <span id="healthTimestamp" data-timestamp="{last_update_attr}">{time_ago}</span></div>
         <div class="health-message">{message_esc}</div>
-        {f'<div class="health-error">Error: {error_esc}</div>' if error_esc else ''}
+        {f'<div class="health-error">Error: {error_esc}</div>' if error_esc else ""}
       </div>
     </div>'''
 
@@ -2274,11 +2325,21 @@ def build_index_html(
 
         if upcoming_first:
             # Find next event
-            next_event = min(upcoming_first, key=lambda e: parse_iso_datetime(e.get("start_at")) or datetime.datetime.max.replace(tzinfo=datetime.timezone.utc))
+            next_event = min(
+                upcoming_first,
+                key=lambda e: (
+                    parse_iso_datetime(e.get("start_at"))
+                    or datetime.datetime.max.replace(tzinfo=datetime.timezone.utc)
+                ),
+            )
             stats["next_event"] = next_event.get("title")
             next_date = parse_iso_datetime(next_event.get("start_at"))
             if next_date:
-                days_until = (next_date.replace(tzinfo=datetime.timezone.utc) if next_date.tzinfo is None else next_date) - today
+                days_until = (
+                    next_date.replace(tzinfo=datetime.timezone.utc)
+                    if next_date.tzinfo is None
+                    else next_date
+                ) - today
                 stats["days_until"] = max(0, days_until.days)
                 stats["next_event_date"] = next_date.isoformat()
 
@@ -2292,9 +2353,7 @@ def build_index_html(
             location = display_event_location(e.get("location"))
             description = strip_html(e.get("description", ""))[:200]
             slug = e.get("slug", "")
-            url = (
-                (e.get("url") or "").strip() or tito_event_public_url(str(slug) if slug else None)
-            )
+            url = (e.get("url") or "").strip() or tito_event_public_url(str(slug) if slug else None)
             banner_url = e.get("banner_url", "")
             status_text, status_emoji = get_event_status(e)
 
@@ -2303,7 +2362,11 @@ def build_index_html(
             region = get_event_region(e)
 
             # All cards in this grid are upcoming (TBC dates still listed as upcoming)
-            is_upcoming = not start or (start.replace(tzinfo=datetime.timezone.utc) if start.tzinfo is None else start) >= today
+            is_upcoming = (
+                not start
+                or (start.replace(tzinfo=datetime.timezone.utc) if start.tzinfo is None else start)
+                >= today
+            )
             status_badge = ""
             if is_upcoming and status_text:
                 status_badge = (
@@ -2318,29 +2381,38 @@ def build_index_html(
                 "agm": "📋 AGM",
                 "exhibition": "🎪 Exhibition",
                 "online": "💻 Online",
-                "international": "🌍 International"
+                "international": "🌍 International",
             }
             category_badge = f'<span class="category-badge {category}">{category_labels.get(category, category)}</span>'
 
             # Store event data for JavaScript
-            events_json_data.append({
-                "title": title,
-                "date": date_str,
-                "time": time_str,
-                "startIso": (e.get("start_at") or ""),
-                "location": location,
-                "description": description,
-                "url": url,
-                "upcoming": is_upcoming,
-                "category": category,
-                "region": region,
-                "banner": banner_url
-            })
+            events_json_data.append(
+                {
+                    "title": title,
+                    "date": date_str,
+                    "time": time_str,
+                    "startIso": (e.get("start_at") or ""),
+                    "location": location,
+                    "description": description,
+                    "url": url,
+                    "upcoming": is_upcoming,
+                    "category": category,
+                    "region": region,
+                    "banner": banner_url,
+                }
+            )
 
             # Enhanced event card with optional banner image
             banner_html = ""
             if banner_url and banner_url.startswith("https://"):
-                safe_bg = str(banner_url).replace("'", "%27").replace('"', "%22").replace("(", "%28").replace(")", "%29").replace("\\", "%5C")
+                safe_bg = (
+                    str(banner_url)
+                    .replace("'", "%27")
+                    .replace('"', "%22")
+                    .replace("(", "%28")
+                    .replace(")", "%29")
+                    .replace("\\", "%5C")
+                )
                 banner_html = (
                     f'<div class="event-banner" style="background-image: url(\'{safe_bg}\')"></div>'
                 )
@@ -2348,14 +2420,14 @@ def build_index_html(
             loc_short = location[:30] + ("..." if len(location) > 30 else "")
             featured_items.append(
                 f'<div class="featured-event {category}" data-event-idx="{idx}" data-category="{category}" data-region="{region}" onclick="showEventModal({idx})">'
-                f'{banner_html}'
+                f"{banner_html}"
                 f'<div class="event-content">'
                 f'<span class="date">{html.escape(date_str, quote=False)}</span>'
-                f'{category_badge}'
+                f"{category_badge}"
                 f'<span class="title">{html.escape(title, quote=False)}</span>'
                 f'<span class="location-small">📍 {html.escape(loc_short, quote=False)}</span>'
-                f'{status_badge}'
-                f'</div>'
+                f"{status_badge}"
+                f"</div>"
                 f"</div>"
             )
         featured_html = "\n        ".join(featured_items)
@@ -2417,22 +2489,22 @@ def build_index_html(
     <!-- Stats Dashboard -->
     <section class="stats-dashboard">
       <div class="stat-card">
-        <div class="stat-number">{stats['total']}</div>
+        <div class="stat-number">{stats["total"]}</div>
         <div class="stat-label">Upcoming Events</div>
       </div>
       <div class="stat-card">
-        <div class="stat-number" id="daysUntilNext" data-next-event-date="{stats.get('next_event_date', '')}">{stats['days_until'] if stats['days_until'] is not None else '-'}</div>
+        <div class="stat-number" id="daysUntilNext" data-next-event-date="{stats.get("next_event_date", "")}">{stats["days_until"] if stats["days_until"] is not None else "-"}</div>
         <div class="stat-label">Days Until Next Event</div>
       </div>
       <div class="stat-card">
-        <div class="stat-number">{stats['past_events']}</div>
+        <div class="stat-number">{stats["past_events"]}</div>
         <div class="stat-label">Past Events</div>
       </div>
     </section>
 
     <section class="card">
       <h2>Subscribe to the calendar</h2>
-      <p class="meta">{count} upcoming event{'' if count == 1 else 's'}</p>
+      <p class="meta">{count} upcoming event{"" if count == 1 else "s"}</p>
 
       <!-- Quick Add Buttons -->
       <div class="quick-add-buttons">
@@ -2625,12 +2697,16 @@ def build_archive_html(
         events_by_year_month[key].append((e, start))
 
     # Sort by year/month descending (most recent first)
-    sorted_groups = sorted(events_by_year_month.items(), key=lambda x: (x[0][0], x[0][2]), reverse=True)
+    sorted_groups = sorted(
+        events_by_year_month.items(), key=lambda x: (x[0][0], x[0][2]), reverse=True
+    )
 
     # Build HTML
     events_html = ""
     for (year, month_name, _), events_list in sorted_groups:
-        events_html += f'<div class="archive-group"><h3>{month_name} {year}</h3><div class="archive-events">'
+        events_html += (
+            f'<div class="archive-group"><h3>{month_name} {year}</h3><div class="archive-events">'
+        )
         # Sort events within month by date
         events_list.sort(key=lambda x: x[1], reverse=True)
         for event, start in events_list:
@@ -2638,9 +2714,8 @@ def build_archive_html(
             location = display_event_location(event.get("location"))
             date_str = start.strftime("%d %b %Y")
             slug = event.get("slug", "")
-            url = (
-                (event.get("url") or "").strip()
-                or tito_event_public_url(str(slug) if slug else None)
+            url = (event.get("url") or "").strip() or tito_event_public_url(
+                str(slug) if slug else None
             )
 
             location_html = (
@@ -2655,7 +2730,7 @@ def build_archive_html(
                 else ""
             )
 
-            events_html += f'''
+            events_html += f"""
         <div class="archive-event">
           <div class="archive-date">{html.escape(date_str, quote=False)}</div>
           <div class="archive-details">
@@ -2663,8 +2738,8 @@ def build_archive_html(
             {location_html}
           </div>
           {link_html}
-        </div>'''
-        events_html += '</div></div>'
+        </div>"""
+        events_html += "</div></div>"
 
     return build_archive_template(events_html, len(past_events), site_base, og_image_url)
 
@@ -2820,7 +2895,7 @@ def build_archive_template(
     </header>
 
     <div class="stats">
-      <strong>{event_count}</strong> past event{'' if event_count == 1 else 's'} in archive
+      <strong>{event_count}</strong> past event{"" if event_count == 1 else "s"} in archive
     </div>
 
     {events_html}
@@ -2845,7 +2920,9 @@ def _enriched_upcoming_rows(enriched: List[Dict[str, Any]]) -> List[Dict[str, An
     return out
 
 
-def write_regional_feeds(upcoming_enriched: list, event_ics: dict[str, str]) -> dict[Path, list[str]]:
+def write_regional_feeds(
+    upcoming_enriched: list, event_ics: dict[str, str]
+) -> dict[Path, list[str]]:
     """Refresh published regional feeds, even when their last event has passed."""
     _NL = "\r\n"
     output = Path(OUTPUT_DIR)
@@ -2917,15 +2994,15 @@ def main() -> None:
     enriched_events = []
     for event in all_events:
         slug = event.get("slug")
-        detail = (
-            fetch_event_detail(slug, cache, list_event=event) if slug else None
-        )
+        detail = fetch_event_detail(slug, cache, list_event=event) if slug else None
         enriched_events.append(merge_event_detail(event, detail))
     save_cache(cache)
 
     enriched_events.sort(
-        key=lambda x: parse_iso_datetime(x.get("start_at", ""))
-        or datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+        key=lambda x: (
+            parse_iso_datetime(x.get("start_at", ""))
+            or datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+        )
     )
     upcoming_enriched = _enriched_upcoming_rows(enriched_events)
     today = datetime.datetime.now(datetime.timezone.utc)
@@ -3029,7 +3106,7 @@ def main() -> None:
         health_status=health_status,
         site_public_url=SITE_PUBLIC_URL,
     )
-    write_asset_files(OUTPUT_DIR, getattr(build_index_html, '_events_json_data', []))
+    write_asset_files(OUTPUT_DIR, getattr(build_index_html, "_events_json_data", []))
     index_path = Path(OUTPUT_DIR) / "index.html"
     index_path.write_text(index_html, encoding="utf-8")
     logger.info("Wrote %s", index_path)
@@ -3052,7 +3129,9 @@ def main() -> None:
     )
     logger.info("Wrote %s with %d past events", archive_path, len(past_enriched))
 
-    print(f"\n✓ Created {OUTPUT_DIR}/ with tocuk.ics ({len(event_lines)} events), index.html, and archive.html\n")
+    print(
+        f"\n✓ Created {OUTPUT_DIR}/ with tocuk.ics ({len(event_lines)} events), index.html, and archive.html\n"
+    )
     for event in enriched_events:
         start = parse_iso_datetime(event.get("start_at"))
         date_str = start.strftime("%d %B %Y %H:%M") if start else "?"
