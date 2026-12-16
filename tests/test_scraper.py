@@ -29,3 +29,28 @@ class FeedTests(unittest.TestCase):
             self.assertIn("END:VCALENDAR", expired.read_text())
             self.assertIn("BEGIN:VEVENT", (Path(tmp) / "tocuk-west.ics").read_text())
             self.assertFalse((Path(tmp) / "tocuk-north.ics").exists())
+
+    def test_validation_accepts_legitimate_empty_calendar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            calendar = Path(tmp) / "test.ics"
+            calendar.write_text("BEGIN:VCALENDAR\nEND:VCALENDAR\n")
+            scraper.validate_feed(calendar, [])
+            with self.assertRaisesRegex(RuntimeError, "Missing, changed or duplicate"):
+                scraper.validate_feed(calendar, ["BEGIN:VEVENT\nUID:expected\nEND:VEVENT"])
+
+    def test_validation_rejects_duplicate_uids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            calendar = Path(tmp) / "test.ics"
+            event = "BEGIN:VEVENT\nUID:duplicate\nEND:VEVENT\n"
+            calendar.write_text(f"BEGIN:VCALENDAR\n{event}{event}END:VCALENDAR\n")
+            with self.assertRaisesRegex(RuntimeError, "Missing, changed or duplicate"):
+                scraper.validate_feed(calendar, [event, event])
+
+    def test_invalid_upcoming_bucket_cannot_disappear_silently(self):
+        from unittest.mock import Mock
+
+        response = Mock()
+        response.json.return_value = {"events": {"upcoming": {"unexpected": "shape"}}}
+        with patch.object(scraper, "fetch_with_retries", return_value=response):
+            with self.assertRaisesRegex(RuntimeError, "invalid upcoming events"):
+                scraper.fetch_tito_event_rows()

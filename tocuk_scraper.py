@@ -1230,23 +1230,20 @@ def fetch_tito_event_rows() -> List[Dict[str, Any]]:
         logger.error("Ti.to JSON missing events object")
         return []
 
-    upcoming = events_block.get("upcoming") or []
-    past = events_block.get("past") or []
-    unscheduled = events_block.get("unscheduled") or []
+    buckets = ("upcoming", "unscheduled", "past")
+    for bucket in buckets:
+        if bucket in events_block and not isinstance(events_block[bucket], list):
+            raise RuntimeError(f"Ti.to returned invalid {bucket} events")
 
     merged: List[Dict[str, Any]] = []
     seen: set[str] = set()
 
-    for bucket, lst in (
-        ("upcoming", upcoming),
-        ("unscheduled", unscheduled),
-        ("past", past),
-    ):
-        if not isinstance(lst, list):
-            continue
-        for obj in lst:
+    for bucket in buckets:
+        for obj in events_block.get(bucket, []):
             row = row_from_tito_json(obj, bucket)
             if not row:
+                if bucket == "upcoming":
+                    raise RuntimeError("Ti.to returned an unrecognised upcoming event row")
                 continue
             s = row["slug"]
             if s in seen:
@@ -2840,7 +2837,7 @@ def _enriched_upcoming_rows(enriched: List[Dict[str, Any]]) -> List[Dict[str, An
     return out
 
 
-def write_regional_feeds(upcoming_enriched: list, event_ics: dict[str, str]) -> None:
+def write_regional_feeds(upcoming_enriched: list, event_ics: dict[str, str]) -> dict[Path, list[str]]:
     """Refresh published regional feeds, even when their last event has passed."""
     _NL = "\r\n"
     output = Path(OUTPUT_DIR)
@@ -2850,7 +2847,7 @@ def write_regional_feeds(upcoming_enriched: list, event_ics: dict[str, str]) -> 
         slug_str = str(event.get("slug") or "")
         if slug_str in event_ics:
             region_events.setdefault(region, []).append(event_ics[slug_str])
-    written = 0
+    written: dict[Path, list[str]] = {}
     for region in ("north", "south", "midlands", "west", "online", "international"):
         region_path = output / f"tocuk-{region}.ics"
         lines = region_events.get(region, [])
@@ -2869,8 +2866,22 @@ def write_regional_feeds(upcoming_enriched: list, event_ics: dict[str, str]) -> 
         region_tmp = region_path.with_suffix(".tmp")
         region_tmp.write_text(region_ical, encoding="utf-8")
         region_tmp.replace(region_path)
-        written += 1
-    logger.info("Wrote %d region ICS files", written)
+        written[region_path] = lines
+    logger.info("Wrote %d region ICS files", len(written))
+    return written
+
+
+def validate_feed(path: Path, expected: list[str]) -> None:
+    """Check fresh on-disk output against the VEVENTs expected from this run."""
+    content = path.read_text(encoding="utf-8")
+    if not content.startswith("BEGIN:VCALENDAR\n") or not content.endswith("END:VCALENDAR\n"):
+        raise RuntimeError(f"Invalid calendar envelope: {path.name}")
+    pattern = r"(?ms)^BEGIN:VEVENT\n.*?^END:VEVENT$"
+    actual = re.findall(pattern, content)
+    wanted = [line.replace("\r\n", "\n").strip() for line in expected]
+    uids = [re.search(r"(?m)^UID:(.+)$", event) for event in actual]
+    if actual != wanted or not all(uids) or len({m.group(1) for m in uids if m}) != len(uids):
+        raise RuntimeError(f"Missing, changed or duplicate VEVENTs in {path.name}")
 
 
 def main() -> None:
@@ -2954,6 +2965,8 @@ def main() -> None:
             continue
 
         ical = make_ics_event(event, sequence=seq_n, dtstamp_utc=dts_utc)
+        if not ical and start:
+            raise RuntimeError(f"Could not generate a VEVENT for dated event {slug!r}")
         if ical:
             event_lines.append(ical)
             _event_ics_cache[slug] = ical
@@ -2978,7 +2991,10 @@ def main() -> None:
     tmp_path.replace(ics_path)
     logger.info("Wrote %s (%d events)", ics_path, len(event_lines))
 
-    write_regional_feeds(upcoming_enriched, _event_ics_cache)
+    regional_feeds = write_regional_feeds(upcoming_enriched, _event_ics_cache)
+    validate_feed(ics_path, event_lines)
+    for path, lines in regional_feeds.items():
+        validate_feed(path, lines)
 
     save_last_upcoming_state(build_upcoming_state(upcoming_enriched))
 
@@ -2991,6 +3007,14 @@ def main() -> None:
 
     # Generate index with health status
     health_status = load_health_status()
+    updated = parse_iso_datetime((health_status or {}).get("last_update"))
+    if (
+        (health_status or {}).get("status") != "success"
+        or health_status.get("event_count") != len(event_lines)
+        or updated is None
+        or updated < now_utc
+    ):
+        raise RuntimeError("Missing or stale calendar health status")
     index_html = build_index_html(
         enriched_events,
         upcoming_count=len(upcoming_enriched),
