@@ -3,6 +3,14 @@ name: Scrape Tesla Owners UK Events
 # Fetches Ti.to checkout JSON + per-event ICS each run so cancellations and
 # schedule changes always propagate to subscribers (SEQUENCE / DTSTAMP).
 on:
+  push:
+    branches: [main]
+    paths:
+      - '**.py'
+      - 'requirements*.txt'
+      - 'pyproject.toml'
+      - '.github/scripts/**'
+      - '.github/workflows/scrape_tocuk.yml'
   schedule:
     - cron: "0 9 * * *"
   workflow_dispatch:
