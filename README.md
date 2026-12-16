@@ -100,7 +100,7 @@ The script will:
 3. Merge list + ICS, then write `docs/tocuk.ics`, `docs/index.html`, `docs/archive.html`, `sitemap.xml`, `robots.txt`
 4. Print a summary of events
 
-> **Note:** Errors are logged to `tocuk_log.txt`.
+> **Note:** Errors are logged to `logs/tocuk.log` when running the CLI.
 
 ---
 
@@ -114,7 +114,7 @@ The workflow runs **weekly on Mondays at 09:00 UTC** and can be triggered manual
 | 2 | Run scraper (retries once on failure) |
 | 3 | Commit and push `docs/` if changed |
 
-Each run performs a **full refresh** (list + ICS per event) so cancellations and schedule changes always reach subscribers. State files (`docs/.ical_sequence.json`, `docs/.last_upcoming.json`) are still written for diagnostics and future use.
+Each run performs a **full refresh** (list + ICS per event) so cancellations and schedule changes always reach subscribers. The workflow checks the feeds before committing the site and persistent calendar state, then explicitly dispatches the Pages deployment.
 
 ### GitHub Pages
 
@@ -150,7 +150,18 @@ NOTIFICATIONS = {
 | `FETCH_DELAY_SEC` | 0.5 | Delay between detail page requests |
 | `CALENDAR_SITE_URL` | *(see `tocuk_scraper.py`)* | Public Pages base URL for Open Graph, `sitemap.xml`, and `robots.txt` (set when you fork to another `*.github.io` path) |
 
-**Generated / state files in `docs/`:** `sitemap.xml`, `robots.txt`, `og-image.png`, `.nojekyll` (disables Jekyll on GitHub Pages), `.ical_sequence.json` (per-slug `SEQUENCE` + `DTSTAMP`), `.last_upcoming.json` (upcoming fingerprints), `.health_status.json` (last run summary).
+### Project layout
+
+| Path | Purpose |
+|------|---------|
+| `tocuk_scraper.py` | CLI entry point and calendar generator |
+| `tests/` | Regression tests; run with `python -m unittest discover -s tests` |
+| `docs/` | Published Pages site, unchanged subscription URLs and the generated run-health summary |
+| `state/` | Tracked per-event iCalendar sequence counters and upcoming-event fingerprints; retain these across runs |
+| `.github/workflows/` | Scheduled scraper and GitHub Pages deployment |
+| `.cache/`, `logs/` | Ignored local event-detail cache and runtime logs |
+
+`state/ical-sequence.json` stores per-event `SEQUENCE` and `DTSTAMP` values so calendar apps can recognise event changes. Keep this file when moving the project. The published site and regional ICS filenames stay under `docs/`.
 
 ---
 

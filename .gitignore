@@ -1,9 +1,22 @@
+# Local Python development
 .venv/
+venv/
 __pycache__/
-*.pyc
-.DS_Store
-Thumbs.db
+*.py[cod]
+.pytest_cache/
+.env
 
+# Local scraper outputs and temporary files
+.cache/
+logs/
+*.log
+*.tmp
+
+# Older local scraper filenames
+log.txt
 tocuk_log.txt
 .tocuk_event_cache.json
-.env
+
+# Operating system metadata
+.DS_Store
+Thumbs.db

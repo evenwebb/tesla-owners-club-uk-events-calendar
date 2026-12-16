@@ -827,15 +827,16 @@ USER_AGENT = (
 
 ICAL_LINE_LENGTH = 75
 OUTPUT_DIR = "docs"
-LOG_FILE = "tocuk_log.txt"
+LOG_FILE = Path("logs/tocuk.log")
 
 # Cache event details to avoid re-scraping unchanged data
-CACHE_FILE = ".tocuk_event_cache.json"
+CACHE_FILE = Path(".cache/tocuk/event-details.json")
+LEGACY_CACHE_FILE = Path(".tocuk_event_cache.json")
 CACHE_EXPIRY_DAYS = 7
 FETCH_DELAY_SEC = 0.5  # Delay between detail page requests
 
-# State file: skip full scrape when upcoming metadata fingerprints match last run
-STATE_FILE = "docs/.last_upcoming.json"
+# State file: persist upcoming metadata fingerprints for diagnostics
+STATE_FILE = Path("state/last-upcoming.json")
 
 # Normalised phrases meaning “venue not final yet” (case-insensitive, stripped)
 TBC_LOCATION_PHRASES = frozenset(
@@ -871,13 +872,18 @@ SITE_PUBLIC_URL = (
 ).rstrip("/")
 
 # Per-slug iCal SEQUENCE / DTSTAMP persistence (subscribers see updates reliably)
-ICAL_SEQUENCE_FILE = os.path.join(OUTPUT_DIR, ".ical_sequence.json")
+ICAL_SEQUENCE_FILE = Path("state/ical-sequence.json")
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-error_handler = logging.FileHandler(LOG_FILE)
-error_handler.setLevel(logging.ERROR)
-logger.addHandler(error_handler)
+
+
+def configure_file_logging() -> None:
+    """Capture errors for local CLI runs without creating logs during imports."""
+    LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    error_handler = logging.FileHandler(LOG_FILE, encoding="utf-8")
+    error_handler.setLevel(logging.ERROR)
+    logger.addHandler(error_handler)
 
 
 # ============================================================================
@@ -1257,10 +1263,11 @@ def fetch_tito_event_rows() -> List[Dict[str, Any]]:
 
 def load_cache() -> Dict[str, dict]:
     """Load event detail cache from disk. Drops expired entries."""
-    if not os.path.exists(CACHE_FILE):
+    cache_file = CACHE_FILE if CACHE_FILE.exists() else LEGACY_CACHE_FILE
+    if not cache_file.exists():
         return {}
     try:
-        with open(CACHE_FILE, "r", encoding="utf-8") as f:
+        with cache_file.open(encoding="utf-8") as f:
             cache = json.load(f)
         cutoff = (
             datetime.datetime.now() - datetime.timedelta(days=CACHE_EXPIRY_DAYS)
@@ -1276,7 +1283,8 @@ def load_cache() -> Dict[str, dict]:
 def save_cache(cache: Dict[str, dict]) -> None:
     """Save event detail cache to disk."""
     try:
-        with open(CACHE_FILE, "w", encoding="utf-8") as f:
+        CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with CACHE_FILE.open("w", encoding="utf-8") as f:
             json.dump(cache, f, indent=2, ensure_ascii=False)
         logger.info("Saved event cache with %d entries", len(cache))
     except OSError as e:
@@ -1575,9 +1583,9 @@ def load_last_upcoming_state() -> Optional[Dict[str, str]]:
 
 def save_last_upcoming_state(upcoming: Dict[str, str]) -> None:
     """Persist upcoming metadata fingerprints (v2)."""
-    Path(OUTPUT_DIR).mkdir(parents=True, exist_ok=True)
     try:
-        with open(STATE_FILE, "w", encoding="utf-8") as f:
+        STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with STATE_FILE.open("w", encoding="utf-8") as f:
             json.dump(
                 {
                     "version": 2,
@@ -1703,9 +1711,9 @@ def load_ical_sequence_state() -> Dict[str, Dict[str, Any]]:
 
 
 def save_ical_sequence_state(state: Dict[str, Dict[str, Any]]) -> None:
-    Path(OUTPUT_DIR).mkdir(parents=True, exist_ok=True)
     try:
-        with open(ICAL_SEQUENCE_FILE, "w", encoding="utf-8") as f:
+        ICAL_SEQUENCE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with ICAL_SEQUENCE_FILE.open("w", encoding="utf-8") as f:
             json.dump(state, f, indent=2, ensure_ascii=False)
         logger.info("Saved iCal SEQUENCE state (%d slug(s))", len(state))
     except OSError as e:
@@ -3055,6 +3063,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     try:
+        configure_file_logging()
         main()
     except Exception as e:
         logger.error("Unexpected error in main: %s", e)
