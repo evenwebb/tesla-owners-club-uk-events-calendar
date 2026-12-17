@@ -6,7 +6,7 @@ X-WR-CALNAME:Tesla Owners UK Events
 X-WR-CALDESC:Upcoming events from Tesla Owners UK
 BEGIN:VEVENT
 UID:djTuxg@checkout.tito.io
-DTSTAMP:20261216T220701Z
+DTSTAMP:20261217T153615Z
 SEQUENCE:0
 DTSTART:20270320T000000Z
 DTEND:20270321T000000Z
@@ -15,7 +15,7 @@ DESCRIPTION:The 2027 AGM for Tesla Owners UK will be online. Details will b
  e issued to all paid up supporters prior to the meeting.\n\nListing: March
   20th\, 2027\n\nWall clock / source TZ: Europe/London\n\nEvent & tickets (
  Ti.to): https://ti.to/teslaownersuk/annual-general-meeting-copy\n\nSource 
- list: upcoming\n\nTi.to DTSTAMP: 2026-12-16T22:07:00+00:00\n\nTesla Owners
+ list: upcoming\n\nTi.to DTSTAMP: 2026-12-17T15:36:14+00:00\n\nTesla Owners
   UK: https://ti.to/teslaownersuk\n\nClub site: https://teslaowners.uk/
 CREATED:20261125T161115Z
 LAST-MODIFIED:20261125T173951Z
@@ -38,7 +38,7 @@ X-TITO-SLUG:annual-general-meeting-copy
 END:VEVENT
 BEGIN:VEVENT
 UID:9Xzknw@checkout.tito.io
-DTSTAMP:20261216T220701Z
+DTSTAMP:20261217T153615Z
 SEQUENCE:0
 DTSTART:20270723T080000Z
 DTEND:20270725T170000Z
@@ -57,7 +57,7 @@ DESCRIPTION:Save the date! 23-25 July 2027 We have been invited back to Sil
  ull 3 days of the event.\n\nListing: July 23rd–25th\, 2027\n\nWall clock /
   source TZ: Europe/London\n\nEvent & tickets (Ti.to): https://ti.to/teslao
  wnersuk/touk-silverstone-brdc-classic\n\nSource list: upcoming\n\nTi.to DT
- STAMP: 2026-12-16T22:07:01+00:00\n\nTesla Owners UK: https://ti.to/teslaow
+ STAMP: 2026-12-17T15:36:15+00:00\n\nTesla Owners UK: https://ti.to/teslaow
  nersuk\n\nClub site: https://teslaowners.uk/
 CREATED:20261123T112812Z
 LAST-MODIFIED:20261123T123359Z
